@@ -2883,7 +2883,7 @@ export default function ArmadoScreen() {
                                 style={[
                                   styles.cardBadge,
                                   styles.cardBadgeCompact,
-                                  esCajaPendiente(eq.caja) ? styles.pendingBoxBadge : { borderColor: '#0b3b8c' },
+                                  esCajaPendiente(cajaActual) ? styles.pendingBoxBadge : { borderColor: '#0b3b8c' },
                                 ]}
                                 onPress={() => abrirSelectorCaja({
                                   tipo: esEquipoCantidad ? 'material' : 'equipo',

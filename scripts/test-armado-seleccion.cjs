@@ -22,6 +22,18 @@ const equipo = lib.elementoBulto('equipo', '1', 'PC', true, 'normal');
 const material = lib.elementoBulto('material', '1', 'Cable', true);
 const nuevo = lib.elementoBulto('equipo', 'grupo-2', 'Router', true);
 
+test('el fondo y texto del bulto usan la misma caja que la etiqueta, tambien por cantidad', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../app/(tabs)/armado.tsx'), 'utf8');
+  const inicio = source.indexOf('const cajaActual = esEquipoCantidad');
+  const fin = source.indexOf('{esPendienteRegistro && observacionPendiente', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const tarjeta = source.slice(inicio, fin);
+  assert.match(tarjeta, /esEquipoCantidad \? \(materialCantidad\?\.caja/);
+  assert.match(tarjeta, /esCajaPendiente\(cajaActual\) \? styles\.pendingBoxBadge :/);
+  assert.match(tarjeta, /esCajaPendiente\(cajaActual\) \? styles\.pendingBoxBadgeTextCompact :/);
+  assert.doesNotMatch(tarjeta, /esCajaPendiente\(eq\.caja\)/);
+});
+
 test('identifica equipos, materiales y nuevos sin mezclar ids compartidos', () => {
   assert.notEqual(equipo.key, material.key);
   assert.equal(equipo.guardado, true);

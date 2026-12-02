@@ -51,6 +51,7 @@
       "usesCleartextTraffic": true,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.orcagest.app",
+      "versionCode": 2,
       "permissions": [
         "android.permission.CAMERA"
       ]
@@ -61,6 +62,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "extra": {
+      "apkRelease": 1,
       "router": {
         "origin": "https://app-router.dev"
       },

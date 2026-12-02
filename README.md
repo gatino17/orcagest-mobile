@@ -2,6 +2,23 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## APK Releases
+
+Los APK de actualizacion se generan con `powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1`
+y quedan en `dist/OrcaGest-v001.apk`, `dist/OrcaGest-v002.apk`, etc.
+
+La numeracion se configura en `app.json`:
+
+- `expo.extra.apkRelease`: numero de entrega, empezando en 1 (archivo `v001`).
+- `expo.android.versionCode`: codigo interno Android, siempre mayor al anterior.
+- `expo.version`: version semantica de la aplicacion, independiente del nombre del archivo.
+
+La entrega 001 usa versionCode 2 porque los APK previos ya utilizaban versionCode 1.
+Para la entrega 002, incrementar apkRelease a 2 y versionCode a 3, y asi sucesivamente.
+El script no sobrescribe entregas y verifica identificador, versionCode y firma contra
+el APK anterior. Conservar las credenciales de firma locales; nunca crear otra clave
+para una actualizacion ni subir las credenciales a GitHub.
+
 ## Get started
 
 1. Install dependencies
