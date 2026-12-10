@@ -57,6 +57,11 @@ import {
 } from '@/lib/actividades';
 import { readCachedValue, removeCachedValue, writeCachedValue } from '@/lib/cache-store';
 import { enqueueOfflineOp, isOfflineQueueableError } from '@/lib/offline-queue';
+import BocaConexion from '@/components/boca-conexion';
+import { datosBocaConexion, validarBocaConexion } from '@/lib/boca-conexion';
+import { filtrarNombreRecepciona, validarNombreRecepciona } from '@/lib/nombre-recepciona';
+import TrabajoPendiente from '@/components/trabajo-pendiente';
+import { datosTrabajoPendiente, validarTrabajoPendiente } from '@/lib/trabajo-pendiente';
 
 type Cliente = { id_cliente?: number; id?: number; nombre?: string; razon_social?: string };
 type Centro = {
@@ -152,6 +157,9 @@ type Permiso = {
   puntos_gps?: string;
   medicion_fase_neutro?: string;
   medicion_neutro_tierra?: string;
+  boca_conexion_numero?: string | null;
+  boca_conexion_nombre?: string | null;
+  trabajo_pendiente?: string | null;
   hertz?: string;
   sellos?: string;
   descripcion_trabajo?: string;
@@ -271,8 +279,12 @@ type InformesDraft = {
     permSellosList: SelloItem[];
     permMedicionFaseNeutro: string;
     permMedicionNeutroTierra: string;
+    permBocaConexionNumero: string;
+    permBocaConexionNombre: string;
     permHertz: string;
     permDescripcionTrabajo: string;
+    permPendienteHabilitado: boolean;
+    permTrabajoPendiente: string;
     permEvidenciaFotos: string[];
     mantencionEditandoId: number | null;
     retiroEditandoId: number | null;
@@ -691,8 +703,13 @@ export default function InformesScreen() {
   ]);
   const [permMedicionFaseNeutro, setPermMedicionFaseNeutro] = useState('');
   const [permMedicionNeutroTierra, setPermMedicionNeutroTierra] = useState('');
+  const [permBocaConexionNumero, setPermBocaConexionNumero] = useState('');
+  const [permBocaConexionNombre, setPermBocaConexionNombre] = useState('');
+  const bocaCentroRef = useRef<number | null>(null);
   const [permHertz, setPermHertz] = useState('');
   const [permDescripcionTrabajo, setPermDescripcionTrabajo] = useState('');
+  const [permPendienteHabilitado, setPermPendienteHabilitado] = useState(false);
+  const [permTrabajoPendiente, setPermTrabajoPendiente] = useState('');
   const [permEvidenciaFotos, setPermEvidenciaFotos] = useState<string[]>([]);
   const [evidenciaTargetIndex, setEvidenciaTargetIndex] = useState<number | null>(null);
   const [cameraTarget, setCameraTarget] = useState<'permiso' | 'levantamiento'>('permiso');
@@ -2215,8 +2232,12 @@ export default function InformesScreen() {
       setPermSellosList(Array.isArray(draft.permiso?.permSellosList) && draft.permiso.permSellosList.length ? draft.permiso.permSellosList : [{ ubicacion: '', numeroAnterior: '', numeroNuevo: '' }]);
       setPermMedicionFaseNeutro(String(draft.permiso?.permMedicionFaseNeutro || ''));
       setPermMedicionNeutroTierra(String(draft.permiso?.permMedicionNeutroTierra || ''));
+      setPermBocaConexionNumero(String(draft.permiso?.permBocaConexionNumero || ''));
+      setPermBocaConexionNombre(String(draft.permiso?.permBocaConexionNombre || ''));
       setPermHertz(String(draft.permiso?.permHertz || ''));
       setPermDescripcionTrabajo(String(draft.permiso?.permDescripcionTrabajo || ''));
+      setPermPendienteHabilitado(!!draft.permiso?.permPendienteHabilitado || !!draft.permiso?.permTrabajoPendiente?.trim());
+      setPermTrabajoPendiente(String(draft.permiso?.permTrabajoPendiente || ''));
       setPermEvidenciaFotos(Array.isArray(draft.permiso?.permEvidenciaFotos) ? draft.permiso.permEvidenciaFotos : []);
       setMantencionEditandoId(Number(draft.permiso?.mantencionEditandoId || 0) || null);
       setRetiroEditandoId(Number(draft.permiso?.retiroEditandoId || 0) || null);
@@ -2380,8 +2401,12 @@ export default function InformesScreen() {
         permSellosList,
         permMedicionFaseNeutro,
         permMedicionNeutroTierra,
+        permBocaConexionNumero,
+        permBocaConexionNombre,
         permHertz,
         permDescripcionTrabajo,
+        permPendienteHabilitado,
+        permTrabajoPendiente,
         permEvidenciaFotos,
         mantencionEditandoId,
         retiroEditandoId,
@@ -2458,8 +2483,12 @@ export default function InformesScreen() {
     permSellosList,
     permMedicionFaseNeutro,
     permMedicionNeutroTierra,
+    permBocaConexionNumero,
+    permBocaConexionNombre,
     permHertz,
     permDescripcionTrabajo,
+    permPendienteHabilitado,
+    permTrabajoPendiente,
     permEvidenciaFotos,
     mantencionEditandoId,
     retiroEditandoId,
@@ -2581,7 +2610,17 @@ export default function InformesScreen() {
   }, [actaCentroSeleccionado, permisoContexto]);
   useEffect(() => {
     if (permisoContexto !== 'instalacion') return;
-    if (!permisoCentroSeleccionado) return;
+    const cambioCentro = bocaCentroRef.current !== null && bocaCentroRef.current !== permCentroId;
+    bocaCentroRef.current = permCentroId;
+    if (!permisoCentroSeleccionado) {
+      if (cambioCentro && !restoringInformesDraftRef.current) {
+        setPermBocaConexionNumero('');
+        setPermBocaConexionNombre('');
+        setPermPendienteHabilitado(false);
+        setPermTrabajoPendiente('');
+      }
+      return;
+    }
     const recepcionaActual = String(permisoCentroSeleccionado.recepciona_nombre || '').trim();
     const extrasFirmados = parseFirmasTecnicosAdicionales(permisoCentroSeleccionado.firmas_tecnicos_adicionales);
     const extrasActa = parseFirmasTecnicosAdicionales(actaCentroSeleccionado?.firmas_tecnicos_adicionales);
@@ -2605,8 +2644,12 @@ export default function InformesScreen() {
     setPermSellosList(parseSellos(permisoCentroSeleccionado.sellos));
     setPermMedicionFaseNeutro(normalizeMeasureInput(permisoCentroSeleccionado.medicion_fase_neutro || ''));
     setPermMedicionNeutroTierra(normalizeMeasureInput(permisoCentroSeleccionado.medicion_neutro_tierra || ''));
+    setPermBocaConexionNumero(String(permisoCentroSeleccionado.boca_conexion_numero || ''));
+    setPermBocaConexionNombre(String(permisoCentroSeleccionado.boca_conexion_nombre || ''));
     setPermHertz(normalizeMeasureInput(permisoCentroSeleccionado.hertz || ''));
     setPermDescripcionTrabajo(permisoCentroSeleccionado.descripcion_trabajo || '');
+    setPermPendienteHabilitado(!!permisoCentroSeleccionado.trabajo_pendiente?.trim());
+    setPermTrabajoPendiente(permisoCentroSeleccionado.trabajo_pendiente || '');
     setPermEvidenciaFotos(parseEvidencePhotos(permisoCentroSeleccionado.evidencia_foto));
     setPermFirmaTecnico1(permisoCentroSeleccionado.firma_tecnico_1 || '');
     setPermFirmaTecnico2(permisoCentroSeleccionado.firma_tecnico_2 || '');
@@ -2619,7 +2662,7 @@ export default function InformesScreen() {
     setPermFirmaRecepciona(permisoCentroSeleccionado.firma_recepciona || '');
     setFirmasTecnicosExtra(extrasBase);
     setTecnicosAsignadosExtra(extrasBase.map((item) => String(item.nombre || '').trim()).filter(Boolean));
-  }, [permisoCentroSeleccionado, permCentroSel, permisoContexto, actaCentroSeleccionado]);
+  }, [permisoCentroSeleccionado, permCentroSel, permisoContexto, actaCentroSeleccionado, permCentroId]);
   useEffect(() => {
     if (permisoContexto !== 'mantencion') return;
     const base = permCentroSel || permisoCentroSeleccionado || null;
@@ -2692,6 +2735,12 @@ export default function InformesScreen() {
     );
     setPermHertz(editingMantencion ? normalizeMeasureInput(selectedMantencion?.hertz || '') : '');
     setPermDescripcionTrabajo(editingMantencion ? selectedMantencion?.descripcion_trabajo || '' : '');
+    if (!restoringInformesDraftRef.current) {
+      setPermBocaConexionNumero(editingMantencion ? selectedMantencion?.boca_conexion_numero || '' : '');
+      setPermBocaConexionNombre(editingMantencion ? selectedMantencion?.boca_conexion_nombre || '' : '');
+      setPermTrabajoPendiente(editingMantencion ? selectedMantencion?.trabajo_pendiente || '' : '');
+      setPermPendienteHabilitado(editingMantencion && !!selectedMantencion?.trabajo_pendiente?.trim());
+    }
     setPermEvidenciaFotos(editingMantencion ? parseEvidencePhotos(selectedMantencion?.evidencia_foto) : []);
     setPermFirmaTecnico1(editingMantencion ? selectedMantencion?.firma_tecnico_1 || '' : '');
     setPermFirmaTecnico2(editingMantencion ? selectedMantencion?.firma_tecnico_2 || '' : '');
@@ -2939,8 +2988,12 @@ export default function InformesScreen() {
     setPermSellosList([{ ubicacion: '', numeroAnterior: '', numeroNuevo: '' }]);
     setPermMedicionFaseNeutro('');
     setPermMedicionNeutroTierra('');
+    setPermBocaConexionNumero('');
+    setPermBocaConexionNombre('');
     setPermHertz('');
     setPermDescripcionTrabajo('');
+    setPermPendienteHabilitado(false);
+    setPermTrabajoPendiente('');
     setPermEvidenciaFotos([]);
     setRetiroTipo('parcial');
     setRetiroEstado('en_transito');
@@ -3140,6 +3193,8 @@ export default function InformesScreen() {
       Alert.alert('Informes', 'Cliente, centro y fecha de registro son obligatorios.');
       return;
     }
+    const errorRecepciona = validarNombreRecepciona(recepcionaNombre);
+    if (errorRecepciona) { Alert.alert('Informes', errorRecepciona); return; }
     setSaving(true);
     const payload = {
       centro_id: centroIdForm,
@@ -5033,7 +5088,7 @@ export default function InformesScreen() {
                     <Text style={styles.nameReadonlyText}>{recepcionaNombre || 'Sin nombre'}</Text>
                   </View>
                 ) : (
-                  <TextInput style={[styles.input, actaSoloLectura && styles.inputDisabled]} editable={!actaSoloLectura} value={recepcionaNombre} onChangeText={setRecepcionaNombre} placeholder="Nombre quien recepciona" />
+                  <TextInput style={[styles.input, actaSoloLectura && styles.inputDisabled]} editable={!actaSoloLectura} value={recepcionaNombre} onChangeText={(texto) => setRecepcionaNombre(filtrarNombreRecepciona(texto))} autoCapitalize="words" keyboardType="default" placeholder="Nombre quien recepciona" />
                 )}
                 <View style={styles.firmaActions}>
                   <Pressable style={[styles.firmaBtn, actaSoloLectura && styles.ctaDisabled]} disabled={actaSoloLectura} onPress={() => abrirFirma('recepciona')}><Text style={styles.firmaBtnText}>{firmaRecepciona ? 'Editar firma' : 'Firmar'}</Text></Pressable>
@@ -6105,6 +6160,9 @@ export default function InformesScreen() {
                   keyboardType="decimal-pad"
                 />
               </View>
+              {permisoContexto !== 'retiro' && <BocaConexion
+                numero={permBocaConexionNumero} nombre={permBocaConexionNombre} editable={permisoEditable}
+                onChangeNumero={setPermBocaConexionNumero} onChangeNombre={setPermBocaConexionNombre} />}
               <View style={styles.sectionDivider}>
                 <View style={styles.sectionLine} />
                 <Text style={styles.sectionTitleBlue}>Sellos</Text>
@@ -6395,6 +6453,9 @@ export default function InformesScreen() {
                   textAlignVertical="top"
                 />
               </View>
+              {permisoContexto !== 'retiro' && <TrabajoPendiente
+                habilitado={permPendienteHabilitado} detalle={permTrabajoPendiente} editable={permisoEditable}
+                onToggle={setPermPendienteHabilitado} onChange={setPermTrabajoPendiente} />}
               <View style={styles.sectionDivider}>
                 <View style={styles.sectionLine} />
                 <Text style={styles.sectionTitleBlue}>Cliente</Text>
@@ -6415,9 +6476,13 @@ export default function InformesScreen() {
 	                      style={[styles.input, !permisoEditable && styles.inputDisabled]}
 	                      editable={permisoEditable}
 	                      value={permRecepciona}
-                      onChangeText={setPermRecepciona}
+                      onChangeText={(texto) => setPermRecepciona(filtrarNombreRecepciona(texto))}
+                      autoCapitalize="words"
+                      keyboardType="default"
                       placeholder="Nombre recepciona"
+                      accessibilityHint="Solo letras y espacios, sin numeros ni simbolos."
                     />
+                    {permisoEditable && <Text style={styles.sectionHint}>Solo letras y espacios.</Text>}
                   </View>
                   <View style={styles.inputCol}>
                     <Text style={styles.selectLabel}>RUT recepciona</Text>
@@ -6602,6 +6667,14 @@ export default function InformesScreen() {
                       : permisoContexto === 'retiro'
                       ? 'Informe de retiro'
                       : 'Permiso de trabajo';
+                  const errorRecepciona = validarNombreRecepciona(permRecepciona);
+                  if (errorRecepciona) { Alert.alert(titulo, errorRecepciona); return; }
+                  if (permisoContexto !== 'retiro') {
+                    const errorBoca = validarBocaConexion(permBocaConexionNumero, permBocaConexionNombre);
+                    if (errorBoca) { Alert.alert(titulo, errorBoca); return; }
+                    const errorPendiente = validarTrabajoPendiente(permPendienteHabilitado, permTrabajoPendiente);
+                    if (errorPendiente) { Alert.alert(titulo, errorPendiente); return; }
+                  }
                   if (permisoContexto === 'instalacion' && !actaCentroSeleccionado) {
                     Alert.alert(titulo, 'Primero debes tener un Acta de entrega para este centro.');
                     return;
@@ -6721,6 +6794,8 @@ export default function InformesScreen() {
                     medicion_fase_neutro: normalizeMeasureInput(permMedicionFaseNeutro) || null,
                     medicion_neutro_tierra: normalizeMeasureInput(permMedicionNeutroTierra) || null,
                     hertz: normalizeMeasureInput(permHertz) || null,
+                    ...(permisoContexto !== 'retiro' ? datosBocaConexion(permBocaConexionNumero, permBocaConexionNombre) : {}),
+                    ...(permisoContexto !== 'retiro' ? datosTrabajoPendiente(permPendienteHabilitado, permTrabajoPendiente) : {}),
                     descripcion_trabajo: permDescripcionTrabajo || null,
                     evidencia_foto:
                       permisoContexto === 'mantencion' ? serializeEvidencePhotos(permEvidenciaFotos) : null,
@@ -6946,6 +7021,9 @@ export default function InformesScreen() {
                           medicion_fase_neutro: payloadBase.medicion_fase_neutro || '',
                           medicion_neutro_tierra: payloadBase.medicion_neutro_tierra || '',
                           hertz: payloadBase.hertz || '',
+                          boca_conexion_numero: payloadBase.boca_conexion_numero || '',
+                          boca_conexion_nombre: payloadBase.boca_conexion_nombre || '',
+                          trabajo_pendiente: payloadBase.trabajo_pendiente || '',
                           descripcion_trabajo: payloadBase.descripcion_trabajo || '',
                           cliente: clientePermSel?.nombre || actividadAsignadaActiva?.centro?.cliente || '',
                           centro: permCentroSel?.nombre || actividadAsignadaActiva?.centro?.nombre || '',
@@ -7000,6 +7078,9 @@ export default function InformesScreen() {
                           hertz: payloadBase.hertz || '',
                           descripcion_trabajo: payloadBase.descripcion_trabajo || '',
                           evidencia_foto: payloadBase.evidencia_foto || '',
+                          boca_conexion_numero: payloadBase.boca_conexion_numero || '',
+                          boca_conexion_nombre: payloadBase.boca_conexion_nombre || '',
+                          trabajo_pendiente: payloadBase.trabajo_pendiente || '',
                           checklist_equipos: payloadBase.checklist_equipos || '',
                           cliente: actividadAsignadaActiva?.centro?.cliente || clientePermSel?.nombre || '',
                           centro: actividadAsignadaActiva?.centro?.nombre || permCentroSel?.nombre || '',

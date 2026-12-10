@@ -13,6 +13,7 @@ import { elementoBulto, seleccionVigente, alternarSeleccion, alternarTodosVisibl
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as SecureStore from 'expo-secure-store';
 import { subscribeArmadoUpdated } from '@/lib/realtime';
+import ObservacionArmado from '@/components/observacion-armado';
 
 type Equipo = {
   id: string;
@@ -2618,13 +2619,18 @@ export default function ArmadoScreen() {
             </View>
           </View>
           {!!String(armadoActual?.observacion || '').trim() && (
-            <View style={styles.metaObsSection}>
-              <Text style={styles.metaLabel}>Observacion</Text>
-              <View style={styles.metaObsBox}>
-                <Ionicons name="document-text-outline" size={12} color="#475569" />
-                <Text style={styles.metaObsText}>{String(armadoActual?.observacion || '').trim()}</Text>
+            esFinalizado ? (
+              <ObservacionArmado key={armadoId} centro={centro}
+                descripcion={String(armadoActual?.observacion || '').trim()} />
+            ) : (
+              <View style={styles.metaObsSection}>
+                <Text style={styles.metaLabel}>Observacion</Text>
+                <View style={styles.metaObsBox}>
+                  <Ionicons name="document-text-outline" size={12} color="#475569" />
+                  <Text style={styles.metaObsText}>{String(armadoActual?.observacion || '').trim()}</Text>
+                </View>
               </View>
-            </View>
+            )
           )}
         </View>
         {esSoloLectura ? (
