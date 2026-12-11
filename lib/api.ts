@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 // Base de API: toma .env primero; en dev usa localhost:5000; fallback prod.
@@ -14,6 +14,27 @@ export const BASE_URL =
   (__DEV__ ? devLocal : 'https://orcagest.orcatecnologia.net/api');
 
 export const SOCKET_URL = BASE_URL.replace(/\/api\/?$/i, '');
+let colaConfirmacionIp: Promise<void> = Promise.resolve();
+
+export async function guardarConConfirmacionIp<T>(guardar: (data: any) => Promise<T>, payload: any): Promise<T> {
+  try {
+    return await guardar(payload);
+  } catch (error: any) {
+    const conflicto = error?.response?.data;
+    if (conflicto?.tipo !== 'ip_revision_conflicto') throw error;
+    const decision = colaConfirmacionIp.then(() => new Promise<boolean>((resolve) => {
+      Alert.alert('Confirmar cambio de IP',
+        `La IP actual es ${conflicto.ip_actual}. En revision se configuro ${conflicto.ip_configurada}.\n\nQuieres reemplazarla por la IP de revision?`,
+        [{ text: 'Conservar y cancelar cambio de equipo', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Usar IP de revision', onPress: () => resolve(true) }],
+        { cancelable: true, onDismiss: () => resolve(false) });
+    }));
+    colaConfirmacionIp = decision.then(() => undefined, () => undefined);
+    const confirmar = await decision;
+    if (!confirmar) throw error;
+    return guardar({ ...payload, confirmar_cambio_ip: true, confirmar_ip_revision: conflicto.ip_configurada });
+  }
+}
 export const SOCKET_TRANSPORTS =
   __DEV__ || process.env.EXPO_PUBLIC_SOCKET_POLLING_ONLY === '1'
     ? (['polling'] as const)
@@ -77,24 +98,26 @@ export const getEquipos = async (centro_id?: string | number) => {
 };
 
 export const createEquipo = async (payload: any) => {
-  const res = await api.post('/equipos/', payload);
+  const res = await guardarConConfirmacionIp((data) => api.post('/equipos/', data), payload);
   return res.data;
 };
 
 export const updateEquipo = async (id_equipo: string | number, payload: any) => {
-  const res = await api.put(`/equipos/${id_equipo}`, payload);
+  const res = await guardarConConfirmacionIp((data) => api.put(`/equipos/${id_equipo}`, data), payload);
   return res.data;
 };
 
 export const validarSerieEquipo = async (
   numero_serie: string,
-  params?: { exclude_equipo_id?: string | number; centro_id?: string | number }
+  params?: { exclude_equipo_id?: string | number; centro_id?: string | number; armado_id?: string | number; mantencion_id?: string | number }
 ) => {
   const res = await api.get('/equipos/validar-serie', {
     params: {
       numero_serie,
       ...(params?.exclude_equipo_id ? { exclude_equipo_id: params.exclude_equipo_id } : {}),
       ...(params?.centro_id ? { centro_id: params.centro_id } : {}),
+      ...(params?.armado_id ? { armado_id: params.armado_id } : {}),
+      ...(params?.mantencion_id ? { mantencion_id: params.mantencion_id } : {}),
     },
   });
   return res.data;
@@ -225,7 +248,7 @@ export const createCambioEquipoMantencion = async (
   idMantencion: string | number,
   payload: any
 ) => {
-  const res = await api.post(`/mantenciones_terreno/${idMantencion}/cambios_equipo`, payload);
+  const res = await guardarConConfirmacionIp((data) => api.post(`/mantenciones_terreno/${idMantencion}/cambios_equipo`, data), payload);
   return res.data;
 };
 

@@ -2,6 +2,7 @@ type ConflictoSerie = {
   tipo?: string;
   entregado_bodega?: boolean | null;
   departamento_revision?: string | null;
+  motivo_bloqueo?: string;
   reserva?: { centro?: string; etiqueta?: string };
   equipo?: { centro_nombre?: string; nombre?: string };
 };
@@ -21,7 +22,7 @@ export function alertaConflictoSerie(serie: string, conflicto?: ConflictoSerie |
     }
     return {
       titulo: 'Equipo reservado',
-      mensaje: `La serie ${serie} esta reservada${destino ? ` para ${destino}` : ' para un trabajo'}.\n\n${ubicacion}\n\nNo se puede registrar en este armado mientras la reserva siga activa.`,
+      mensaje: `La serie ${serie} esta reservada${destino ? ` para ${destino}` : ' para un trabajo'}.\n\n${ubicacion}\n\n${conflicto.motivo_bloqueo || 'No se puede registrar en este armado con la entrega o asignacion actual.'}`,
     };
   }
   const centro = conflicto?.equipo?.centro_nombre || 'otro centro';

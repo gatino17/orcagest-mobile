@@ -22,6 +22,7 @@ type Equipo = {
   caja: string;
   serie: string;
   codigo: string;
+  ipConfigurada?: string | null;
   estadoRegistro?: 'normal' | 'no_aplica' | 'pendiente';
   observacionRegistro?: string;
 };
@@ -1140,6 +1141,7 @@ export default function ArmadoScreen() {
             nombre: eq.nombre || 'Equipo',
             serie: eq.numero_serie || eq.serie || '',
             codigo: eq.codigo || (eq.numero_serie ? String(eq.numero_serie).slice(0, 5) : ''),
+            ipConfigurada: eq.ip || null,
             caja: normalizarCajaEquipoInicial(
               eq.caja,
               eq.numero_serie || eq.serie || '',
@@ -1887,6 +1889,7 @@ export default function ArmadoScreen() {
     const soloNumeros = raw.replace(/\D+/g, '');
     const serie = soloNumeros.length ? soloNumeros : raw;
     const codigo = soloNumeros.length ? soloNumeros.slice(0, 5) : raw.slice(0, 5);
+    let ipConfigurada: string | null = null;
     const conflictoLocal = obtenerConflictoSerieLocal(serie, camEquipoId);
     if (conflictoLocal) {
       mostrarSerieDuplicadaLocal(serie, conflictoLocal.nombre);
@@ -1899,6 +1902,7 @@ export default function ArmadoScreen() {
         const validacion = await validarSerieEquipo(serie, {
           ...(esNumerico ? { exclude_equipo_id: camEquipoId } : {}),
           ...(centroId ? { centro_id: centroId } : {}),
+          ...(armadoId ? { armado_id: armadoId } : {}),
         });
         if (validacion?.duplicado) {
           mostrarSerieDuplicada(serie, validacion);
@@ -1906,11 +1910,12 @@ export default function ArmadoScreen() {
           return;
         }
         seriesConfirmadasRef.current.add(serie);
+        ipConfigurada = validacion?.ip_configurada || null;
       } catch (_err) {
         // Si no hay validacion disponible, permitimos continuar.
       }
     }
-    actualizarEquipo(camEquipoId, { serie, codigo, nombre: camEquipoNombre || undefined });
+    actualizarEquipo(camEquipoId, { serie, codigo, ipConfigurada, nombre: camEquipoNombre || undefined });
     setCamVisible(false);
     setTimeout(() => {
       setCamEquipoId(null);
@@ -1987,6 +1992,12 @@ export default function ArmadoScreen() {
         let reservaNotificada = false;
         const notificarReserva = (error: any, serie: unknown) => {
           const conflicto = error?.response?.data;
+          if (conflicto?.tipo === 'ip_revision_conflicto') return true;
+          if (conflicto?.tipo === 'ip_duplicada_centro') {
+            if (!reservaNotificada) Alert.alert('IP no disponible', conflicto.error);
+            reservaNotificada = true;
+            return true;
+          }
           if (conflicto?.tipo !== 'equipo_reservado') return false;
           if (!reservaNotificada) mostrarSerieDuplicada(String(serie || ''), conflicto);
           reservaNotificada = true;
@@ -2088,6 +2099,7 @@ export default function ArmadoScreen() {
             const validacion = await validarSerieEquipo(serie, {
               ...(esNumerico ? { exclude_equipo_id: e.id } : {}),
               ...(centroId ? { centro_id: centroId } : {}),
+              ...(armadoId ? { armado_id: armadoId } : {}),
             });
             return { equipo: e, validacion, serie };
           } catch (_err) {
@@ -2919,6 +2931,8 @@ export default function ArmadoScreen() {
                             <Text style={styles.equipoPendienteObsText}>{observacionPendiente}</Text>
                           </View>
                         ) : null}
+
+                        {!esEquipoCantidad && eq.ipConfigurada ? <Text style={{ color: '#356285', fontSize: 12, marginTop: 6 }}>IP configurada: {eq.ipConfigurada}</Text> : null}
 
                         <View style={styles.field}>
                           <Text style={[styles.label, { color: '#475569' }]}>{esEquipoCantidad ? 'Cantidad' : 'N serie'}</Text>
