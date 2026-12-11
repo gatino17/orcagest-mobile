@@ -14,6 +14,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as SecureStore from 'expo-secure-store';
 import { subscribeArmadoUpdated } from '@/lib/realtime';
 import ObservacionArmado from '@/components/observacion-armado';
+import { alertaConflictoSerie } from '@/lib/armado-alerta-serie';
 
 type Equipo = {
   id: string;
@@ -827,12 +828,8 @@ export default function ArmadoScreen() {
   );
 
   const mostrarSerieDuplicada = useCallback((serie: string, conflicto: any) => {
-    const centro = conflicto?.equipo?.centro_nombre || "otro centro";
-    const equipo = conflicto?.equipo?.nombre || "equipo";
-    Alert.alert(
-      "Serie ya registrada",
-      `La serie ${serie} ya esta registrada en ${centro} (${equipo}).\n\nNo se puede asignar en este armado. Solicita el cambio al responsable.`
-    );
+    const alerta = alertaConflictoSerie(serie, conflicto);
+    Alert.alert(alerta.titulo, alerta.mensaje);
   }, []);
 
   const normalizarSerieLocal = useCallback((serie?: string) => {
@@ -1987,6 +1984,14 @@ export default function ArmadoScreen() {
       }
       suppressRealtimeRefreshRef.current = true;
       void (async () => {
+        let reservaNotificada = false;
+        const notificarReserva = (error: any, serie: unknown) => {
+          const conflicto = error?.response?.data;
+          if (conflicto?.tipo !== 'equipo_reservado') return false;
+          if (!reservaNotificada) mostrarSerieDuplicada(String(serie || ''), conflicto);
+          reservaNotificada = true;
+          return true;
+        };
         try {
           await Promise.allSettled(
             ops.map(async (op) => {
@@ -1994,6 +1999,7 @@ export default function ArmadoScreen() {
                 try {
                   await updateEquipo(op.id, op.data);
                 } catch (_err) {
+                  if (notificarReserva(_err, op.data.numero_serie)) return;
                   await enqueueOfflineOp('update_equipo', { id_equipo: op.id, data: op.data });
                 }
                 return;
@@ -2001,6 +2007,7 @@ export default function ArmadoScreen() {
               try {
                 await createEquipo(op.data);
               } catch (_err) {
+                if (notificarReserva(_err, op.data.numero_serie)) return;
                 await enqueueOfflineOp('create_equipo', { data: op.data });
               }
             })
@@ -2022,7 +2029,7 @@ export default function ArmadoScreen() {
         }
       })();
     },
-    [cargarEquipos, cargarMat]
+    [cargarEquipos, cargarMat, mostrarSerieDuplicada]
   );
 
   const guardarEquiposApp = async () => {
