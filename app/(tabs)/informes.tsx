@@ -62,6 +62,9 @@ import { datosBocaConexion, validarBocaConexion } from '@/lib/boca-conexion';
 import { filtrarNombreRecepciona, validarNombreRecepciona } from '@/lib/nombre-recepciona';
 import TrabajoPendiente from '@/components/trabajo-pendiente';
 import { datosTrabajoPendiente, validarTrabajoPendiente } from '@/lib/trabajo-pendiente';
+import { DatosOperativosRetiro, GpsRetiroCentro } from '@/components/informacion-retiro-centro';
+import useRetiroGps from '@/hooks/use-retiro-gps';
+import { fechaSalidaRetiroPendiente, validarFechaSalidaRetiro } from '@/lib/retiro-centro';
 
 type Cliente = { id_cliente?: number; id?: number; nombre?: string; razon_social?: string };
 type Centro = {
@@ -1332,6 +1335,7 @@ export default function InformesScreen() {
   const permisoFormularioSoloLectura = permisoSoloLectura;
   const permisoInstalacionSoloLectura = permisoContexto === 'instalacion' && permisoFormularioSoloLectura;
   const permisoEditable = !permisoFormularioSoloLectura;
+  const gpsRetiro = useRetiroGps(permCentroId, permisoContexto === 'retiro' && showPermisoModal && !!token, userId);
   const clienteCentroSoloLectura =
     permisoContexto === 'mantencion' || !!actividadAsignadaActiva;
   const estadoActividad = (value?: string) => {
@@ -2805,7 +2809,7 @@ export default function InformesScreen() {
       .filter((name) => !!name && name !== tecnicoPrincipalAsignado && name !== tecnicoAyudanteAsignado);
 
     setPermFecha(editingRetiro ? toInputDate(selectedRetiro?.fecha_retiro) || todayInputDate() : todayInputDate());
-    setPermFechaSalida('');
+    setPermFechaSalida(editingRetiro ? toInputDate(selectedRetiro?.fecha_salida) || '' : '');
     setPermCorreoCentro(String(permCentroSel?.correo_centro || permCentroSel?.correo || selectedRetiro?.correo_centro || ''));
     setPermTelefonoCentro(String(permCentroSel?.telefono || permCentroSel?.telefono_centro || selectedRetiro?.telefono_centro || ''));
     setPermRegion(String(permCentroSel?.area || permCentroSel?.region || selectedRetiro?.region || ''));
@@ -5974,14 +5978,17 @@ export default function InformesScreen() {
                     <Text style={styles.centerInfoValue}>{permTelefonoCentro || '-'}</Text>
                   </View>
                 </View>
+                {permisoContexto === 'retiro' && <DatosOperativosRetiro baseTierra={permBaseTierra} radares={permCantidadRadares} />}
                 <View style={styles.row}>
                   <View style={styles.centerInfoItem}>
                     <Text style={styles.centerInfoLabel}>Correo centro</Text>
                     <Text style={styles.centerInfoValue}>{permCorreoCentro || '-'}</Text>
                   </View>
                 </View>
+                {permisoContexto === 'retiro' && <GpsRetiroCentro gps={gpsRetiro.gps} cargando={gpsRetiro.cargando} aviso={gpsRetiro.aviso} />}
               </View>
 
+              {permisoContexto === 'retiro' ? null : <>
               <View style={styles.sectionDivider}>
                 <View style={styles.sectionLine} />
                 <Text style={styles.sectionTitleBlue}>Datos operativos</Text>
@@ -6018,6 +6025,7 @@ export default function InformesScreen() {
                   />
                 </View>
               </View>
+              </>}
               <View style={[styles.inputBlock, styles.rowTopGap]}>
                 <Text style={styles.selectLabel}>Responsabilidad</Text>
                 <View style={styles.baseChoiceRow}>
@@ -6045,10 +6053,11 @@ export default function InformesScreen() {
                 </View>
                 <View style={styles.inputCol}>
                   <Text style={styles.selectLabel}>Fecha salida</Text>
-	                  <Pressable style={[styles.dateInput, !permisoEditable && styles.inputDisabled]} disabled={!permisoEditable} onPress={() => setShowPermFechaSalidaPicker(true)}>
+	                  <Pressable style={[styles.dateInput, !permisoEditable && styles.inputDisabled, fechaSalidaRetiroPendiente(permisoContexto, permFechaSalida) && styles.dateInputPending]} disabled={!permisoEditable} onPress={() => setShowPermFechaSalidaPicker(true)}>
                     <Text style={styles.dateInputText}>{permFechaSalida || 'Seleccionar fecha'}</Text>
-                    <Ionicons name="calendar-outline" size={16} color="#1d4ed8" />
+                    <Ionicons name="calendar-outline" size={16} color={fechaSalidaRetiroPendiente(permisoContexto, permFechaSalida) ? '#b45309' : '#1d4ed8'} />
                   </Pressable>
+                  {fechaSalidaRetiroPendiente(permisoContexto, permFechaSalida) && <Text style={styles.datePendingHint}>Sin fecha de salida</Text>}
                 </View>
               </View>
 	              {showPermFechaPicker && permisoEditable && (
@@ -6067,6 +6076,7 @@ export default function InformesScreen() {
                   onChange={handlePermFechaSalidaChange}
                 />
               )}
+              {permisoContexto !== 'retiro' && <>
               <View style={styles.sectionDivider}>
                 <View style={styles.sectionLine} />
                 <Text style={styles.sectionTitleBlue}>GPS</Text>
@@ -6160,9 +6170,11 @@ export default function InformesScreen() {
                   keyboardType="decimal-pad"
                 />
               </View>
+              </>}
               {permisoContexto !== 'retiro' && <BocaConexion
                 numero={permBocaConexionNumero} nombre={permBocaConexionNombre} editable={permisoEditable}
                 onChangeNumero={setPermBocaConexionNumero} onChangeNombre={setPermBocaConexionNombre} />}
+              {permisoContexto !== 'retiro' && <>
               <View style={styles.sectionDivider}>
                 <View style={styles.sectionLine} />
                 <Text style={styles.sectionTitleBlue}>Sellos</Text>
@@ -6234,6 +6246,7 @@ export default function InformesScreen() {
                   <Text style={styles.firmaBtnText}>+ Agregar sello</Text>
                 </Pressable>
               </View>
+              </>}
               {permisoContexto === 'retiro' ? (
                 <View style={styles.inputBlock}>
                   <Text style={styles.sectionTitleBlue}>Retiro de equipos</Text>
@@ -6448,7 +6461,7 @@ export default function InformesScreen() {
 	                  editable={permisoEditable}
 	                  value={permDescripcionTrabajo}
                   onChangeText={setPermDescripcionTrabajo}
-                  placeholder="Escribe el resultado final de la mantencion..."
+                  placeholder={permisoContexto === 'retiro' ? 'Describe los equipos retirados y el trabajo realizado...' : 'Escribe el resultado final de la mantencion...'}
                   multiline
                   textAlignVertical="top"
                 />
@@ -6688,6 +6701,8 @@ export default function InformesScreen() {
                     return;
                   }
                   if (permisoContexto === 'retiro') {
+                    const errorFechaSalida = validarFechaSalidaRetiro(permisoContexto, permFecha, permFechaSalida);
+                    if (errorFechaSalida) { Alert.alert(titulo, errorFechaSalida); return; }
                     const selectedCount = retiroEquiposChecklist.filter((eq) => !!eq.retirado).length;
                     if (!selectedCount) {
                       Alert.alert(titulo, 'Marca al menos un equipo retirado en el checklist.');
@@ -6700,7 +6715,7 @@ export default function InformesScreen() {
                   }
                   const gpsRows = permPuntosGpsList.map((p) => ({ lat: p.lat.trim(), lng: p.lng.trim() }));
                   const hasPartialGps = gpsRows.some((p) => (p.lat && !p.lng) || (!p.lat && p.lng));
-                  if (hasPartialGps) {
+                  if (permisoContexto !== 'retiro' && hasPartialGps) {
                     Alert.alert(titulo, 'Completa latitud y longitud en cada punto GPS.');
                     return;
                   }
@@ -6714,7 +6729,7 @@ export default function InformesScreen() {
                       (!s.ubicacion && (s.numero_anterior || s.numero_nuevo)) ||
                       (s.ubicacion && !s.numero_anterior && !s.numero_nuevo)
                   );
-                  if (hasPartialSello) {
+                  if (permisoContexto !== 'retiro' && hasPartialSello) {
                     Alert.alert(titulo, 'Completa ubicacion y al menos un numero de sello (antiguo o nuevo).');
                     return;
                   }
@@ -6852,6 +6867,7 @@ export default function InformesScreen() {
 	                      result = await updateRetiroTerreno(retiroEditandoId, {
 	                        centro_id: permCentroId,
 	                        fecha_retiro: permFecha,
+	                        fecha_salida: permFechaSalida || null,
 	                        tipo_retiro: retiroTipo,
 	                        estado_logistico: retiroEstadoPayload,
 	                        observacion: permDescripcionTrabajo || null,
@@ -6868,6 +6884,7 @@ export default function InformesScreen() {
 	                      result = await createRetiroTerreno({
 	                        centro_id: permCentroId,
 	                        fecha_retiro: permFecha,
+	                        fecha_salida: permFechaSalida || null,
 	                        tipo_retiro: retiroTipo,
 	                        estado_logistico: retiroEstadoPayload,
 	                        observacion: permDescripcionTrabajo || null,
@@ -7091,6 +7108,7 @@ export default function InformesScreen() {
                           ? {
                               centro_id: permCentroId,
                               fecha_retiro: permFecha,
+                              fecha_salida: permFechaSalida || null,
                               tipo_retiro: retiroTipo,
                               estado_logistico: retiroEstadoPayload,
                               observacion: permDescripcionTrabajo || null,
@@ -7106,6 +7124,7 @@ export default function InformesScreen() {
                           : {
                               centro_id: permCentroId,
                               fecha_retiro: permFecha,
+                              fecha_salida: permFechaSalida || null,
                               tipo_retiro: retiroTipo,
                               estado_logistico: retiroEstadoPayload,
                               observacion: permDescripcionTrabajo || null,
@@ -7130,6 +7149,7 @@ export default function InformesScreen() {
                             actividadAsignadaActiva?.centro?.nombre_ponton ||
                             '',
                           fecha_retiro: permFecha,
+                          fecha_salida: permFechaSalida || '',
                           tipo_retiro: retiroTipo,
                           estado_logistico: retiroEstadoPayload,
                           observacion: permDescripcionTrabajo || '',
@@ -8002,6 +8022,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   dateInputText: { color: '#0f172a', fontWeight: '600' },
+  dateInputPending: { borderColor: '#d97706', borderWidth: 2, backgroundColor: '#fff7ed' },
+  datePendingHint: { color: '#b45309', fontSize: 11, marginTop: 4 },
   inputDisabled: { backgroundColor: '#f8fafc', color: '#64748b' },
   headerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: '#163041', fontWeight: '900', fontSize: 15 },
